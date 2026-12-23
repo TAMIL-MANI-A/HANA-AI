@@ -62,15 +62,88 @@ for (let attempt = 0; attempt < 3; attempt++) {
   const reply=String(out?.reply||(out?.actions?.length?'Done.':'No answer. Please try again.'));
   db.chat.push(history.at(-1),{text:reply});save();
   s.json({reply,actions:Array.isArray(out?.actions)?out.actions:[]});
-  catch (error) {
-    console.error("HANA AI ERROR:", error.name);
-    console.error("ERROR MESSAGE:", error.message);
-    console.error("ERROR DETAILS:", error.cause);
+try {
+    let r;
+    let j;
 
-    s.status(502).json({
-        error: "AI service unreachable",
+    for (let attempt = 0; attempt < 3; attempt++) {
+        r = await fetch(URL_, {
+            method: 'POST',
+            signal: AbortSignal.timeout(30000),
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + key
+            },
+            body: JSON.stringify({
+                model,
+                response_format: { type: 'json_object' },
+                messages: [
+                    { role: 'system', content: system },
+                    ...history.slice(-10).map(m => ({
+                        role: m?.me ? 'user' : 'assistant',
+                        content: String(m?.text ?? '')
+                    }))
+                ]
+            })
+        });
+
+        j = await r.json();
+
+        if (r.ok) break;
+
+        if (![429, 500, 502, 503, 504].includes(r.status)) {
+            break;
+        }
+
+        if (attempt < 2) {
+            await new Promise(resolve =>
+                setTimeout(resolve, 1500 * (attempt + 1))
+            );
+        }
+    }
+
+    if (!r.ok) {
+        const message = j?.error?.message || r.status;
+        return s.status(502).json({
+            error: 'AI error: ' + message
+        });
+    }
+
+    const text = j?.choices?.[0]?.message?.content;
+
+    if (typeof text !== 'string') {
+        return s.status(502).json({
+            error: 'AI returned an invalid response'
+        });
+    }
+
+    let out;
+    try {
+        out = JSON.parse(text);
+    } catch {
+        out = { reply: text };
+    }
+
+    const reply = String(
+        out?.reply ||
+        (out?.actions?.length ? 'Done.' : 'No answer. Please try again.')
+    );
+
+    db.chat.push(history.at(-1), { text: reply });
+    save();
+
+    s.json({
+        reply,
+        actions: Array.isArray(out?.actions) ? out.actions : []
+    });
+
+} catch (error) {
+    console.error('HANA AI ERROR:', error);
+    return s.status(502).json({
+        error: 'AI service unreachable',
         details: error.message
     });
+}
 }
 });
 app.route('/api/chat/history').get((q,s)=>s.json(db.chat)).delete((q,s)=>{db.chat=[];save();s.json({ok:true})});
