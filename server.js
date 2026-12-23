@@ -143,9 +143,6 @@ try {
         error: 'AI service unreachable',
         details: error.message
     });
-}
-}
-});
 app.route('/api/chat/history').get((q,s)=>s.json(db.chat)).delete((q,s)=>{db.chat=[];save();s.json({ok:true})});
 app.route('/api/state').get((q,s)=>s.json(db)).put((q,s)=>{for(const k of KINDS)if(Array.isArray(q.body?.[k]))db[k]=q.body[k];save();s.json({ok:true})});
 const R='/api/:kind(memory|tasks|schedule)';
