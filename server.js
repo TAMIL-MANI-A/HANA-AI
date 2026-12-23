@@ -62,7 +62,7 @@ for (let attempt = 0; attempt < 3; attempt++) {
   const reply=String(out?.reply||(out?.actions?.length?'Done.':'No answer. Please try again.'));
   db.chat.push(history.at(-1),{text:reply});save();
   s.json({reply,actions:Array.isArray(out?.actions)?out.actions:[]});
- }} catch (error) {
+  catch (error) {
     console.error("HANA AI ERROR:", error.name);
     console.error("ERROR MESSAGE:", error.message);
     console.error("ERROR DETAILS:", error.cause);
