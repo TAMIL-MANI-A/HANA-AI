@@ -34,4 +34,7 @@ const R='/api/:kind(memory|tasks|schedule)';
 app.route(R).get((q,s)=>s.json(db[q.params.kind])).post((q,s)=>{if(!q.body?.text)return s.status(400).json({error:'text is required'});const o={...q.body,id:Date.now()%2e9};db[q.params.kind].push(o);save();s.status(201).json(o)});
 app.route(R+'/:id').put((q,s)=>{const o=db[q.params.kind].find(x=>x.id==q.params.id);if(!o)return s.sendStatus(404);Object.assign(o,q.body,{id:o.id});save();s.json(o)})
  .delete((q,s)=>{db[q.params.kind]=db[q.params.kind].filter(x=>x.id!=q.params.id);save();s.json({ok:true})});
+app.get("/", (req, res) => {
+    res.send("HANA-AI Server is Running!");
+});
 app.listen(E.PORT||3000,()=>console.log('HANA running, AI key '+(key?'set':'MISSING')));
