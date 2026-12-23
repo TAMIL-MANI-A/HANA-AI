@@ -17,9 +17,45 @@ app.post('/api/chat',async(q,s)=>{
  if(!key)return s.status(500).json({error:'Set GEMINI_API_KEY or OPENAI_API_KEY on the server'});
  const system=`You are HANA, a personal assistant. Now: ${now}. User data: ${JSON.stringify({memory,tasks,schedule})}. Reply only as JSON {"reply":"text","actions":[{"type":"memory|task|schedule","text":"","date":"YYYY-MM-DD","time":"HH:MM"}]}. Add actions only when asked to save something. Ask if a detail is missing.`;
  try{
-  const r=await fetch(URL_,{method:'POST',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
-   body:JSON.stringify({model,response_format:{type:'json_object'},messages:[{role:'system',content:system},...history.slice(-10).map(m=>({role:m?.me?'user':'assistant',content:String(m?.text)}))]})});
-  const j=await r.json();
+ let r;
+let j;
+
+for (let attempt = 0; attempt < 3; attempt++) {
+    r = await fetch(URL_, {
+        method: 'POST',
+        signal: AbortSignal.timeout(30000),
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + key
+        },
+        body: JSON.stringify({
+            model,
+            response_format: { type: 'json_object' },
+            messages: [
+                { role: 'system', content: system },
+                ...history.slice(-10).map(m => ({
+                    role: m?.me ? 'user' : 'assistant',
+                    content: String(m?.text ?? '')
+                }))
+            ]
+        })
+    });
+
+    j = await r.json();
+
+    if (r.ok) break;
+
+    // Retry temporary server errors
+    if (![429, 500, 502, 503, 504].includes(r.status)) {
+        break;
+    }
+
+    if (attempt < 2) {
+        await new Promise(resolve =>
+            setTimeout(resolve, 1500 * (attempt + 1))
+        );
+    }
+}
   if(!r.ok)return s.status(502).json({error:'AI error: '+((j.error||j[0]?.error)?.message||r.status)});
   const text=j.choices[0].message.content;let out;
   try{out=JSON.parse(text)}catch{out={reply:text}}
