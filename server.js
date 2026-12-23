@@ -62,7 +62,16 @@ for (let attempt = 0; attempt < 3; attempt++) {
   const reply=String(out?.reply||(out?.actions?.length?'Done.':'No answer. Please try again.'));
   db.chat.push(history.at(-1),{text:reply});save();
   s.json({reply,actions:Array.isArray(out?.actions)?out.actions:[]});
- }catch{s.status(502).json({error:'AI service unreachable'})}
+ }} catch (error) {
+    console.error("HANA AI ERROR:", error.name);
+    console.error("ERROR MESSAGE:", error.message);
+    console.error("ERROR DETAILS:", error.cause);
+
+    s.status(502).json({
+        error: "AI service unreachable",
+        details: error.message
+    });
+}
 });
 app.route('/api/chat/history').get((q,s)=>s.json(db.chat)).delete((q,s)=>{db.chat=[];save();s.json({ok:true})});
 app.route('/api/state').get((q,s)=>s.json(db)).put((q,s)=>{for(const k of KINDS)if(Array.isArray(q.body?.[k]))db[k]=q.body[k];save();s.json({ok:true})});
